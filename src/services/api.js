@@ -86,4 +86,10 @@ export const sendChatMessage = async (message, history = []) => {
     return response.data;
 };
 
+// Generate invoice story
+export const generateStory = async (period = 'this_month') => {
+    const response = await api.get(`/api/stories/${period}`);
+    return response.data;
+};
+
 export default api;
