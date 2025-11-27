@@ -10,18 +10,17 @@ export const getInvoices = async (filters = {}) => {
         params.append('status', filters.status);
     }
 
+    if (filters.accountId && filters.accountId !== 'all') {
+        params.append('gmail_address', filters.accountId);
+    }
+
     const queryString = params.toString();
     const url = queryString ? `/api/invoices?${queryString}` : '/api/invoices';
 
     const response = await api.get(url);
     let invoices = response.data.invoices || [];
 
-    // Client-side filtering by account if specified
-    // Note: We filter by gmail_address since that's what's stored in the backend
-    if (filters.accountId && filters.accountId !== 'all') {
-        invoices = invoices.filter(inv => inv.gmail_address === filters.accountId);
-    }
-
+    // Client-side filtering removed as backend handles it now
     return invoices;
 };
 
@@ -38,5 +37,21 @@ export const getConnectedAccounts = async () => {
  */
 export const deleteAccount = async (accountId) => {
     const response = await api.delete(`/api/connected-accounts/${accountId}`);
+    return response.data;
+};
+
+/**
+ * Update an invoice
+ */
+export const updateInvoice = async (id, updates) => {
+    const response = await api.put(`/api/invoices/${id}`, updates);
+    return response.data;
+};
+
+/**
+ * Delete an invoice
+ */
+export const deleteInvoice = async (id) => {
+    const response = await api.delete(`/api/invoices/${id}`);
     return response.data;
 };

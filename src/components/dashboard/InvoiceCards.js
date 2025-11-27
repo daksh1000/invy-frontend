@@ -1,11 +1,16 @@
-import React from 'react';
-import { Grid, Card, CardContent, Typography, Box, Chip, Link, Skeleton } from '@mui/material';
-import { motion } from 'framer-motion';
+import React, { useState } from 'react';
+import { Grid, Card, CardContent, Typography, Box, Chip, Link, Skeleton, IconButton, Tooltip, Checkbox } from '@mui/material';
+import { motion, AnimatePresence } from 'framer-motion';
 import DescriptionIcon from '@mui/icons-material/Description';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import BusinessIcon from '@mui/icons-material/Business';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
 import { useTheme } from '@mui/material/styles';
+import InvoiceEditDialog from './InvoiceEditDialog';
+import DeleteConfirmDialog from '../common/DeleteConfirmDialog';
+import { updateInvoice, deleteInvoice } from '../../services/invoiceService';
 
 /**
  * Loading skeleton for invoice cards
@@ -27,7 +32,7 @@ const InvoiceCardSkeleton = () => {
 /**
  * Individual invoice card with 3D effects
  */
-const InvoiceCard = ({ invoice, index }) => {
+const InvoiceCard = ({ invoice, index, onEdit, onDelete, selected, onSelect }) => {
     const theme = useTheme();
     const isPaid = invoice.status === 'paid';
 
@@ -75,6 +80,16 @@ const InvoiceCard = ({ invoice, index }) => {
                         {/* Header */}
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', mb: 2 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Checkbox
+                                    checked={selected}
+                                    onChange={(e) => onSelect(invoice.id, e.target.checked)}
+                                    sx={{
+                                        color: theme.palette.primary.main,
+                                        '&.Mui-checked': {
+                                            color: theme.palette.primary.main,
+                                        },
+                                    }}
+                                />
                                 <Box
                                     sx={{
                                         width: 40,
@@ -94,6 +109,35 @@ const InvoiceCard = ({ invoice, index }) => {
                                     </Typography>
                                 </Box>
                             </Box>
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                                <Tooltip title="Edit Invoice">
+                                    <IconButton
+                                        size="small"
+                                        onClick={() => onEdit(invoice)}
+                                        sx={{
+                                            color: 'text.secondary',
+                                            '&:hover': { color: theme.palette.primary.main },
+                                        }}
+                                    >
+                                        <EditIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                                <Tooltip title="Delete Invoice">
+                                    <IconButton
+                                        size="small"
+                                        onClick={() => onDelete(invoice)}
+                                        sx={{
+                                            color: 'text.secondary',
+                                            '&:hover': { color: theme.palette.error.main },
+                                        }}
+                                    >
+                                        <DeleteIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            </Box>
+                        </Box>
+
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                             <Chip
                                 label={invoice.status.toUpperCase()}
                                 size="small"
@@ -113,7 +157,7 @@ const InvoiceCard = ({ invoice, index }) => {
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                             <BusinessIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
                             <Typography variant="body2" color="text.secondary">
-                                {invoice.company_name}
+                                {invoice.customer_name || invoice.company_name || 'Unknown Customer'}
                             </Typography>
                         </Box>
 
@@ -141,35 +185,39 @@ const InvoiceCard = ({ invoice, index }) => {
                         </Box>
 
                         {/* From */}
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                            From: {invoice.email_from.split('<')[0].trim()}
-                        </Typography>
+                        {invoice.email_from && (
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                                From: {invoice.email_from.split('<')[0].trim()}
+                            </Typography>
+                        )}
 
                         {/* View Link */}
-                        <Link
-                            href={invoice.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            sx={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 0.5,
-                                color: theme.palette.primary.main,
-                                textDecoration: 'none',
-                                fontWeight: 600,
-                                fontSize: '0.9rem',
-                                cursor: 'pointer',
-                                position: 'relative',
-                                zIndex: 10,
-                                '&:hover': {
-                                    textDecoration: 'underline',
-                                    color: theme.palette.primary.light,
-                                },
-                            }}
-                        >
-                            View Invoice
-                            <OpenInNewIcon sx={{ fontSize: 16 }} />
-                        </Link>
+                        {invoice.link && (
+                            <Link
+                                href={invoice.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                sx={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 0.5,
+                                    color: theme.palette.primary.main,
+                                    textDecoration: 'none',
+                                    fontWeight: 600,
+                                    fontSize: '0.9rem',
+                                    cursor: 'pointer',
+                                    position: 'relative',
+                                    zIndex: 10,
+                                    '&:hover': {
+                                        textDecoration: 'underline',
+                                        color: theme.palette.primary.light,
+                                    },
+                                }}
+                            >
+                                View Invoice
+                                <OpenInNewIcon sx={{ fontSize: 16 }} />
+                            </Link>
+                        )}
                     </CardContent>
                 </Card>
             </motion.div>
@@ -180,8 +228,51 @@ const InvoiceCard = ({ invoice, index }) => {
 /**
  * Premium invoice cards component (replaces table)
  */
-const InvoiceCards = ({ invoices, loading }) => {
+const InvoiceCards = ({ invoices, loading, onRefresh, selectedInvoices, onSelectionChange }) => {
     const theme = useTheme();
+    const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [selectedInvoice, setSelectedInvoice] = useState(null);
+    const [actionLoading, setActionLoading] = useState(false);
+
+    const handleEdit = (invoice) => {
+        setSelectedInvoice(invoice);
+        setEditDialogOpen(true);
+    };
+
+    const handleDelete = (invoice) => {
+        setSelectedInvoice(invoice);
+        setDeleteDialogOpen(true);
+    };
+
+    const handleSaveEdit = async (id, updates) => {
+        setActionLoading(true);
+        try {
+            await updateInvoice(id, updates);
+            setEditDialogOpen(false);
+            if (onRefresh) onRefresh();
+        } catch (error) {
+            console.error('Error updating invoice:', error);
+            alert('Failed to update invoice');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!selectedInvoice) return;
+        setActionLoading(true);
+        try {
+            await deleteInvoice(selectedInvoice.id);
+            setDeleteDialogOpen(false);
+            if (onRefresh) onRefresh();
+        } catch (error) {
+            console.error('Error deleting invoice:', error);
+            alert('Failed to delete invoice');
+        } finally {
+            setActionLoading(false);
+        }
+    };
 
     if (loading) {
         return (
@@ -221,11 +312,41 @@ const InvoiceCards = ({ invoices, loading }) => {
     }
 
     return (
-        <Grid container spacing={3}>
-            {invoices.map((invoice, index) => (
-                <InvoiceCard key={invoice.id} invoice={invoice} index={index} />
-            ))}
-        </Grid>
+        <>
+            <Grid container spacing={3}>
+                <AnimatePresence>
+                    {invoices.map((invoice, index) => (
+                        <InvoiceCard
+                            key={invoice.id}
+                            invoice={invoice}
+                            index={index}
+                            onEdit={handleEdit}
+                            onDelete={handleDelete}
+                            selected={selectedInvoices.includes(invoice.id)}
+                            onSelect={onSelectionChange}
+                        />
+                    ))}
+                </AnimatePresence>
+            </Grid>
+
+            {/* Edit Dialog */}
+            <InvoiceEditDialog
+                open={editDialogOpen}
+                invoice={selectedInvoice}
+                onClose={() => setEditDialogOpen(false)}
+                onSave={handleSaveEdit}
+            />
+
+            {/* Delete Confirmation Dialog */}
+            <DeleteConfirmDialog
+                open={deleteDialogOpen}
+                title="Delete Invoice"
+                message={`Are you sure you want to delete invoice ${selectedInvoice?.invoice_number}? This action cannot be undone.`}
+                onClose={() => setDeleteDialogOpen(false)}
+                onConfirm={handleConfirmDelete}
+                loading={actionLoading}
+            />
+        </>
     );
 };
 

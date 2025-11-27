@@ -13,7 +13,6 @@ import {
     YAxis,
     CartesianGrid,
     Tooltip,
-    Legend,
 } from 'recharts';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import PieChartIcon from '@mui/icons-material/PieChart';

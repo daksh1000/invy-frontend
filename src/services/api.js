@@ -55,4 +55,35 @@ api.interceptors.response.use(
     }
 );
 
+// Upload invoice file
+export const uploadInvoiceFile = async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await api.post('/api/upload', formData, {
+        headers: {
+            'Content-Type': 'multipart/form-data',
+        },
+    });
+    return response.data;
+};
+
+// Export invoices to CSV
+export const exportInvoices = async (invoiceIds) => {
+    const response = await api.post('/api/export/csv',
+        { invoiceIds },
+        { responseType: 'blob' } // Important for file download
+    );
+    return response.data;
+};
+
+// Send chat message to AI
+export const sendChatMessage = async (message, history = []) => {
+    const response = await api.post('/api/chat', {
+        message,
+        history: history.map(msg => ({ role: msg.role, content: msg.content }))
+    });
+    return response.data;
+};
+
 export default api;

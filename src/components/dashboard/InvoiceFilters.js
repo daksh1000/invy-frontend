@@ -47,6 +47,7 @@ const InvoiceFilters = ({
                 <InputLabel>Gmail Account</InputLabel>
                 <Select value={accountFilter} onChange={onAccountChange} label="Gmail Account">
                     <MenuItem value="all">All Accounts</MenuItem>
+                    <MenuItem value="manual">Manual Uploads</MenuItem>
                     {accounts.map((account) => (
                         <MenuItem key={account.id} value={account.gmail_address}>
                             {account.gmail_address}

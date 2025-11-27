@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
-import { Box, Container, Typography, Grid, Tabs, Tab } from '@mui/material';
+import { Box, Container, Typography, Tabs, Tab } from '@mui/material';
 import { motion } from 'framer-motion';
 import DashboardHeader from '../components/dashboard/DashboardHeader';
 import ConnectedAccountsCard from '../components/dashboard/ConnectedAccountsCard';
@@ -8,11 +8,16 @@ import InvoiceFilters from '../components/dashboard/InvoiceFilters';
 import InvoiceCards from '../components/dashboard/InvoiceCards';
 import StatsCards from '../components/dashboard/StatsCards';
 import AnalyticsDashboard from '../components/dashboard/AnalyticsDashboard';
+import ManualUpload from '../components/dashboard/ManualUpload';
+import ExportButton from '../components/dashboard/ExportButton';
+import ChatButton from '../components/dashboard/ChatButton';
+import ChatInterface from '../components/dashboard/ChatInterface';
 import ThreeBackground from '../components/common/ThreeBackground';
 import ErrorAlert from '../components/common/ErrorAlert';
 import { useAuthContext } from '../context/AuthContext';
 import { useInvoices } from '../hooks/useInvoices';
 import { useConnectedAccounts } from '../hooks/useConnectedAccounts';
+import { exportInvoices } from '../services/api';
 import theme from '../theme/theme';
 
 /**
@@ -23,6 +28,8 @@ const DashboardPage = () => {
     const { invoices, loading, error, filters, fetchInvoices, setFilters } = useInvoices();
     const { accounts, loading: accountsLoading, deleteAccount, connectAccount } = useConnectedAccounts();
     const [activeTab, setActiveTab] = useState(0);
+    const [selectedInvoices, setSelectedInvoices] = useState([]);
+    const [chatOpen, setChatOpen] = useState(false);
 
     const handleTabChange = (event, newValue) => {
         setActiveTab(newValue);
@@ -34,6 +41,43 @@ const DashboardPage = () => {
 
     const handleAccountChange = (e) => {
         setFilters({ accountId: e.target.value });
+    };
+
+    const handleSelectionChange = (invoiceId, checked) => {
+        setSelectedInvoices(prev => {
+            if (checked) {
+                return [...prev, invoiceId];
+            } else {
+                return prev.filter(id => id !== invoiceId);
+            }
+        });
+    };
+
+    const handleExport = async () => {
+        if (selectedInvoices.length === 0) {
+            alert('Please select at least one invoice to export');
+            return;
+        }
+
+        try {
+            const blob = await exportInvoices(selectedInvoices);
+
+            // Create download link
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `invoices_export_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+
+            // Clear selection after successful export
+            setSelectedInvoices([]);
+        } catch (error) {
+            console.error('Export failed:', error);
+            alert('Failed to export invoices. Please try again.');
+        }
     };
 
     return (
@@ -138,22 +182,35 @@ const DashboardPage = () => {
                                     </Box>
 
                                     {/* Filters */}
-                                    <InvoiceFilters
-                                        statusFilter={filters.status}
-                                        accountFilter={filters.accountId}
-                                        accounts={accounts}
-                                        onStatusChange={handleStatusChange}
-                                        onAccountChange={handleAccountChange}
-                                        onLoad={fetchInvoices}
-                                        loading={loading}
-                                    />
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+                                        <InvoiceFilters
+                                            statusFilter={filters.status}
+                                            accountFilter={filters.accountId}
+                                            accounts={accounts}
+                                            onStatusChange={handleStatusChange}
+                                            onAccountChange={handleAccountChange}
+                                            onLoad={fetchInvoices}
+                                            loading={loading}
+                                        />
+                                        <ExportButton
+                                            selectedInvoices={selectedInvoices}
+                                            onExport={handleExport}
+                                            disabled={loading}
+                                        />
+                                    </Box>
 
                                     {/* Error Alert */}
                                     <ErrorAlert error={error} />
 
                                     {/* Invoice Cards */}
                                     <Box sx={{ mt: 4 }}>
-                                        <InvoiceCards invoices={invoices} loading={loading} />
+                                        <InvoiceCards
+                                            invoices={invoices}
+                                            loading={loading}
+                                            onRefresh={fetchInvoices}
+                                            selectedInvoices={selectedInvoices}
+                                            onSelectionChange={handleSelectionChange}
+                                        />
                                     </Box>
 
                                     {/* Summary */}
@@ -186,6 +243,8 @@ const DashboardPage = () => {
                                 transition={{ duration: 0.5, delay: 0.3 }}
                             >
                                 <Box sx={{ position: 'sticky', top: 100 }}>
+                                    <ManualUpload onUploadSuccess={fetchInvoices} />
+
                                     <ConnectedAccountsCard
                                         accounts={accounts}
                                         loading={accountsLoading}
@@ -197,6 +256,10 @@ const DashboardPage = () => {
                         )}
                     </Box>
                 </Container>
+
+                {/* Chat Interface */}
+                <ChatInterface open={chatOpen} onClose={() => setChatOpen(false)} />
+                <ChatButton onClick={() => setChatOpen(!chatOpen)} />
             </Box>
         </ThemeProvider>
     );
