@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
-import { Box, Container, Typography, Tabs, Tab } from '@mui/material';
+import { Box, Container, Typography, Tabs, Tab, Button } from '@mui/material';
 import { motion } from 'framer-motion';
 import DashboardHeader from '../components/dashboard/DashboardHeader';
 import ConnectedAccountsCard from '../components/dashboard/ConnectedAccountsCard';
@@ -12,6 +12,7 @@ import ManualUpload from '../components/dashboard/ManualUpload';
 import ExportButton from '../components/dashboard/ExportButton';
 import ChatButton from '../components/dashboard/ChatButton';
 import ChatInterface from '../components/dashboard/ChatInterface';
+import StoryViewer from '../components/dashboard/StoryViewer';
 import ThreeBackground from '../components/common/ThreeBackground';
 import ErrorAlert from '../components/common/ErrorAlert';
 import { useAuthContext } from '../context/AuthContext';
@@ -30,6 +31,7 @@ const DashboardPage = () => {
     const [activeTab, setActiveTab] = useState(0);
     const [selectedInvoices, setSelectedInvoices] = useState([]);
     const [chatOpen, setChatOpen] = useState(false);
+    const [storyOpen, setStoryOpen] = useState(false);
 
     const handleTabChange = (event, newValue) => {
         setActiveTab(newValue);
@@ -192,11 +194,26 @@ const DashboardPage = () => {
                                             onLoad={fetchInvoices}
                                             loading={loading}
                                         />
-                                        <ExportButton
-                                            selectedInvoices={selectedInvoices}
-                                            onExport={handleExport}
-                                            disabled={loading}
-                                        />
+                                        <Box sx={{ display: 'flex', gap: 2 }}>
+                                            <Button
+                                                variant="contained"
+                                                onClick={() => setStoryOpen(true)}
+                                                sx={{
+                                                    background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                                                    fontWeight: 600,
+                                                    '&:hover': {
+                                                        background: 'linear-gradient(135deg, #f5576c 0%, #f093fb 100%)',
+                                                    }
+                                                }}
+                                            >
+                                                📖 Generate Story
+                                            </Button>
+                                            <ExportButton
+                                                selectedInvoices={selectedInvoices}
+                                                onExport={handleExport}
+                                                disabled={loading}
+                                            />
+                                        </Box>
                                     </Box>
 
                                     {/* Error Alert */}
@@ -260,6 +277,9 @@ const DashboardPage = () => {
                 {/* Chat Interface */}
                 <ChatInterface open={chatOpen} onClose={() => setChatOpen(false)} />
                 <ChatButton onClick={() => setChatOpen(!chatOpen)} />
+
+                {/* Story Viewer */}
+                <StoryViewer open={storyOpen} onClose={() => setStoryOpen(false)} period="this_month" />
             </Box>
         </ThemeProvider>
     );
