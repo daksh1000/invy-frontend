@@ -63,6 +63,7 @@ const InvoiceTable = ({ invoices, loading }) => {
                     <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
                         <TableCell sx={{ fontWeight: 'bold' }}>Invoice #</TableCell>
                         <TableCell sx={{ fontWeight: 'bold' }}>Company</TableCell>
+                        <TableCell sx={{ fontWeight: 'bold' }}>Category</TableCell>
                         <TableCell sx={{ fontWeight: 'bold' }}>Amount</TableCell>
                         <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
                         <TableCell sx={{ fontWeight: 'bold' }}>From</TableCell>
@@ -76,6 +77,16 @@ const InvoiceTable = ({ invoices, loading }) => {
                                 {invoice.invoice_number}
                             </TableCell>
                             <TableCell>{invoice.company_name}</TableCell>
+                            <TableCell>
+                                {invoice.category && (
+                                    <Chip
+                                        label={invoice.category}
+                                        size="small"
+                                        variant="outlined"
+                                        sx={{ fontSize: '0.75rem' }}
+                                    />
+                                )}
+                            </TableCell>
                             <TableCell sx={{ fontWeight: 'bold' }}>${invoice.total_amount}</TableCell>
                             <TableCell>
                                 <Chip

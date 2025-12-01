@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import EditIcon from '@mui/icons-material/Edit';
+import { INVOICE_CATEGORIES } from '../../utils/constants';
 
 /**
  * Invoice Edit Dialog Component
@@ -25,6 +26,7 @@ const InvoiceEditDialog = ({ open, invoice, onClose, onSave }) => {
         company_name: '',
         total_amount: '',
         status: 'unpaid',
+        category: '',
         due_date: '',
         description: '',
     });
@@ -39,6 +41,7 @@ const InvoiceEditDialog = ({ open, invoice, onClose, onSave }) => {
                 company_name: invoice.company_name || invoice.customer_name || '',
                 total_amount: invoice.total_amount || '',
                 status: invoice.status || 'unpaid',
+                category: invoice.category || '',
                 due_date: invoice.due_date ? invoice.due_date.split('T')[0] : '',
                 description: invoice.description || '',
             });
@@ -183,6 +186,20 @@ const InvoiceEditDialog = ({ open, invoice, onClose, onSave }) => {
                         <MenuItem value="paid">Paid</MenuItem>
                         <MenuItem value="unpaid">Unpaid</MenuItem>
                         <MenuItem value="overdue">Overdue</MenuItem>
+                    </TextField>
+
+                    <TextField
+                        label="Category"
+                        select
+                        value={formData.category}
+                        onChange={handleChange('category')}
+                        fullWidth
+                    >
+                        {INVOICE_CATEGORIES.map((category) => (
+                            <MenuItem key={category} value={category}>
+                                {category}
+                            </MenuItem>
+                        ))}
                     </TextField>
 
                     {/* 

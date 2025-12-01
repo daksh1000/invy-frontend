@@ -1,47 +1,45 @@
-import React, { useMemo } from 'react';
-import { Box, Typography, Card, CardContent, Grid } from '@mui/material';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Box, Typography, Card, CardContent, Grid, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { motion } from 'framer-motion';
 import {
-    AreaChart,
-    Area,
     PieChart,
     Pie,
     Cell,
     ResponsiveContainer,
-    XAxis,
-    YAxis,
-    CartesianGrid,
     Tooltip,
+    Legend
 } from 'recharts';
-import TrendingUpIcon from '@mui/icons-material/TrendingUp';
-import PieChartIcon from '@mui/icons-material/PieChart';
+import CategoryIcon from '@mui/icons-material/Category';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
+import DonutLargeIcon from '@mui/icons-material/DonutLarge';
+import { fetchExchangeRate, convertToINR, formatCurrency } from '../../utils/currency';
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#8dd1e1', '#a4de6c', '#d0ed57'];
 
 /**
  * Custom tooltip for charts
  */
-const CustomTooltip = ({ active, payload, label }) => {
+const CustomTooltip = ({ active, payload }) => {
     const theme = useTheme();
 
     if (active && payload && payload.length) {
         return (
             <Box
                 sx={{
-                    ...theme.glass.medium,
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    backdropFilter: 'blur(10px)',
                     p: 2,
                     borderRadius: 2,
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    border: '1px solid rgba(255, 255, 255, 0.2)',
                 }}
             >
-                <Typography variant="body2" color="text.primary" fontWeight="bold">
-                    {label}
+                <Typography variant="body2" color="#fff" fontWeight="bold">
+                    {payload[0].name}
                 </Typography>
-                {payload.map((entry, index) => (
-                    <Typography key={index} variant="body2" sx={{ color: entry.color }}>
-                        {entry.name}: ${entry.value}
-                    </Typography>
-                ))}
+                <Typography variant="body1" sx={{ color: payload[0].payload.color }}>
+                    {payload[0].payload.displayValue || `₹${payload[0].value}`}
+                </Typography>
             </Box>
         );
     }
@@ -49,34 +47,61 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 /**
+ * Custom label for pie slices
+ */
+const renderCustomLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, name }) => {
+    const RADIAN = Math.PI / 180;
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+
+    if (percent < 0.05) return null; // Don't show label if slice is too small
+
+    return (
+        <text
+            x={x}
+            y={y}
+            fill="white"
+            textAnchor={x > cx ? 'start' : 'end'}
+            dominantBaseline="central"
+            style={{ fontSize: '16px', fontWeight: 'bold' }}
+        >
+            {`${(percent * 100).toFixed(0)}%`}
+        </text>
+    );
+};
+
+/**
  * Analytics Dashboard Component
  */
 const AnalyticsDashboard = ({ invoices }) => {
     const theme = useTheme();
+    const [distributionType, setDistributionType] = useState('category'); // 'category' | 'status'
+    const [exchangeRate, setExchangeRate] = useState(85); // Default fallback rate
+    const [isLoadingRate, setIsLoadingRate] = useState(true);
 
-    // Process data for Revenue Trend Chart
-    const revenueData = useMemo(() => {
-        const grouped = {};
+    // Fetch exchange rate on component mount
+    useEffect(() => {
+        const loadExchangeRate = async () => {
+            setIsLoadingRate(true);
+            const rate = await fetchExchangeRate();
+            setExchangeRate(rate);
+            setIsLoadingRate(false);
+            console.log('💱 Exchange rate loaded:', rate);
+        };
+        loadExchangeRate();
+    }, []);
 
-        invoices.forEach(invoice => {
-            const date = new Date(invoice.created_at).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric'
-            });
+    // Debug logging
+    console.log('📊 Analytics Dashboard - Invoices:', invoices);
+    console.log('📊 Total invoices:', invoices?.length || 0);
+    console.log('💱 Current exchange rate:', exchangeRate);
 
-            if (!grouped[date]) {
-                grouped[date] = 0;
-            }
-            grouped[date] += parseFloat(invoice.total_amount || 0);
-        });
-
-        return Object.entries(grouped)
-            .map(([date, amount]) => ({
-                date,
-                revenue: Math.round(amount),
-            }))
-            .slice(-7); // Last 7 data points
-    }, [invoices]);
+    const handleDistributionChange = (event, newType) => {
+        if (newType !== null) {
+            setDistributionType(newType);
+        }
+    };
 
     // Process data for Status Distribution
     const statusData = useMemo(() => {
@@ -93,23 +118,72 @@ const AnalyticsDashboard = ({ invoices }) => {
             }
         });
 
-        return [
-            { name: 'Paid', value: counts.paid, color: theme.palette.success.main },
-            { name: 'Unpaid', value: counts.unpaid, color: theme.palette.error.main },
-            { name: 'Overdue', value: counts.overdue, color: theme.palette.warning.main },
+        const data = [
+            { name: 'Paid', value: counts.paid, color: theme.palette.success.main, displayValue: `${counts.paid} invoices` },
+            { name: 'Unpaid', value: counts.unpaid, color: theme.palette.error.main, displayValue: `${counts.unpaid} invoices` },
+            { name: 'Overdue', value: counts.overdue, color: theme.palette.warning.main, displayValue: `${counts.overdue} invoices` },
         ].filter(item => item.value > 0);
+
+        console.log('📊 Status Data:', data);
+        return data;
     }, [invoices, theme]);
 
-    // Calculate average invoice value
+    // Process data for Category Distribution (with currency conversion)
+    const categoryData = useMemo(() => {
+        const grouped = {};
+
+        invoices.forEach(invoice => {
+            const category = invoice.category || 'Uncategorized';
+            const currency = invoice.currency || 'USD';
+            const amount = parseFloat(invoice.total_amount || invoice.total_invoice_amount || 0);
+
+            // Convert to INR
+            const amountInINR = convertToINR(amount, currency, exchangeRate);
+
+            if (!grouped[category]) {
+                grouped[category] = 0;
+            }
+            grouped[category] += amountInINR;
+        });
+
+        const data = Object.entries(grouped)
+            .map(([name, value], index) => ({
+                name,
+                value: Math.round(value),
+                color: COLORS[index % COLORS.length],
+                displayValue: formatCurrency(value, 'INR')
+            }))
+            .sort((a, b) => b.value - a.value)
+            .filter(item => item.value > 0);
+
+        console.log('📊 Category Data (in INR):', data);
+        return data;
+    }, [invoices, exchangeRate]);
+
+    // Calculate average invoice value (in INR)
     const avgInvoiceValue = useMemo(() => {
         if (invoices.length === 0) return 0;
-        const total = invoices.reduce((sum, inv) => sum + parseFloat(inv.total_amount || 0), 0);
-        return Math.round(total / invoices.length);
-    }, [invoices]);
+
+        const totalInINR = invoices.reduce((sum, inv) => {
+            const currency = inv.currency || 'USD';
+            const amount = parseFloat(inv.total_amount || inv.total_invoice_amount || 0);
+            return sum + convertToINR(amount, currency, exchangeRate);
+        }, 0);
+
+        return Math.round(totalInINR / invoices.length);
+    }, [invoices, exchangeRate]);
+
+    const currentChartData = distributionType === 'category' ? categoryData : statusData;
+    const chartTitle = distributionType === 'category' ? 'Category Distribution' : 'Status Distribution';
+    const chartSubtitle = distributionType === 'category' ? 'Expenses by category' : 'Invoice breakdown by status';
+    const ChartIcon = distributionType === 'category' ? CategoryIcon : DonutLargeIcon;
+
+    console.log('📊 Current Chart Data:', currentChartData);
+    console.log('📊 Distribution Type:', distributionType);
 
     return (
         <Box>
-            {/* Metric Cards */}
+            {/* Metric Card */}
             <Grid container spacing={3} sx={{ mb: 4 }}>
                 <Grid item xs={12} md={4}>
                     <motion.div
@@ -129,10 +203,13 @@ const AnalyticsDashboard = ({ invoices }) => {
                                     <AttachMoneyIcon sx={{ fontSize: 40, color: '#fff', mr: 2 }} />
                                     <Box>
                                         <Typography variant="h4" fontWeight="bold" color="#fff">
-                                            ${avgInvoiceValue}
+                                            ₹{avgInvoiceValue.toLocaleString('en-IN')}
                                         </Typography>
                                         <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.8)' }}>
                                             Average Invoice Value
+                                        </Typography>
+                                        <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.7rem' }}>
+                                            All amounts in INR
                                         </Typography>
                                     </Box>
                                 </Box>
@@ -142,114 +219,140 @@ const AnalyticsDashboard = ({ invoices }) => {
                 </Grid>
             </Grid>
 
-            {/* Charts */}
-            <Grid container spacing={3}>
-                {/* Revenue Trend Chart */}
-                <Grid item xs={12} lg={8}>
-                    <motion.div
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.5, delay: 0.1 }}
-                    >
-                        <Card
-                            sx={{
-                                ...theme.glass.light,
-                                p: 3,
-                                height: '400px',
-                            }}
-                        >
-                            <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                                <TrendingUpIcon sx={{ fontSize: 32, color: theme.palette.primary.main, mr: 2 }} />
-                                <Box>
-                                    <Typography variant="h6" fontWeight="bold" color="text.primary">
-                                        Revenue Trend
-                                    </Typography>
-                                    <Typography variant="body2" color="text.secondary">
-                                        Last 7 invoices
-                                    </Typography>
-                                </Box>
+            {/* Pie Chart - Full Width */}
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.3 }}
+            >
+                <Card
+                    sx={{
+                        ...theme.glass.light,
+                        p: 4,
+                        minHeight: '700px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                    }}
+                >
+                    {/* Header */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 4, flexWrap: 'wrap', gap: 2 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                            <Box
+                                sx={{
+                                    width: 50,
+                                    height: 50,
+                                    borderRadius: 3,
+                                    background: 'linear-gradient(135deg, #00C9FF 0%, #92FE9D 100%)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    mr: 2,
+                                    boxShadow: '0 8px 16px rgba(0, 201, 255, 0.2)',
+                                }}
+                            >
+                                <ChartIcon sx={{ fontSize: 28, color: '#fff' }} />
                             </Box>
-                            <ResponsiveContainer width="100%" height="85%">
-                                <AreaChart data={revenueData}>
-                                    <defs>
-                                        <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor={theme.palette.primary.main} stopOpacity={0.8} />
-                                            <stop offset="95%" stopColor={theme.palette.primary.main} stopOpacity={0} />
-                                        </linearGradient>
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
-                                    <XAxis
-                                        dataKey="date"
-                                        stroke={theme.palette.text.secondary}
-                                        style={{ fontSize: '12px' }}
-                                    />
-                                    <YAxis
-                                        stroke={theme.palette.text.secondary}
-                                        style={{ fontSize: '12px' }}
-                                    />
-                                    <Tooltip content={<CustomTooltip />} />
-                                    <Area
-                                        type="monotone"
-                                        dataKey="revenue"
-                                        stroke={theme.palette.primary.main}
-                                        strokeWidth={3}
-                                        fillOpacity={1}
-                                        fill="url(#colorRevenue)"
-                                    />
-                                </AreaChart>
-                            </ResponsiveContainer>
-                        </Card>
-                    </motion.div>
-                </Grid>
+                            <Box>
+                                <Typography variant="h5" fontWeight="bold" color="text.primary">
+                                    {chartTitle}
+                                </Typography>
+                                <Typography variant="body1" color="text.secondary">
+                                    {chartSubtitle}
+                                </Typography>
+                            </Box>
+                        </Box>
 
-                {/* Status Distribution Chart */}
-                <Grid item xs={12} lg={4}>
-                    <motion.div
-                        initial={{ opacity: 0, x: 20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.5, delay: 0.2 }}
-                    >
-                        <Card
+                        <ToggleButtonGroup
+                            value={distributionType}
+                            exclusive
+                            onChange={handleDistributionChange}
+                            aria-label="distribution type"
                             sx={{
-                                ...theme.glass.light,
-                                p: 3,
-                                height: '400px',
+                                '& .MuiToggleButton-root': {
+                                    color: theme.palette.text.secondary,
+                                    borderColor: 'rgba(255, 255, 255, 0.1)',
+                                    '&.Mui-selected': {
+                                        color: '#fff',
+                                        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                                        '&:hover': {
+                                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                                        },
+                                    },
+                                },
                             }}
                         >
-                            <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-                                <PieChartIcon sx={{ fontSize: 32, color: theme.palette.secondary.main, mr: 2 }} />
-                                <Box>
-                                    <Typography variant="h6" fontWeight="bold" color="text.primary">
-                                        Status Distribution
-                                    </Typography>
-                                    <Typography variant="body2" color="text.secondary">
-                                        Invoice breakdown
-                                    </Typography>
-                                </Box>
+                            <ToggleButton value="category" aria-label="category">
+                                Category
+                            </ToggleButton>
+                            <ToggleButton value="status" aria-label="status">
+                                Status
+                            </ToggleButton>
+                        </ToggleButtonGroup>
+                    </Box>
+
+                    {/* Chart Area */}
+                    {currentChartData.length === 0 ? (
+                        <Box
+                            sx={{
+                                flex: 1,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                minHeight: 400,
+                            }}
+                        >
+                            <Box sx={{ textAlign: 'center' }}>
+                                <Typography variant="h6" color="text.secondary" gutterBottom>
+                                    No Data Available
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    {distributionType === 'category'
+                                        ? 'Add invoices with categories to see the distribution'
+                                        : 'Add invoices to see status distribution'
+                                    }
+                                </Typography>
                             </Box>
-                            <ResponsiveContainer width="100%" height="75%">
+                        </Box>
+                    ) : (
+                        <Box sx={{ width: '100%', height: 600 }}>
+                            <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
                                     <Pie
-                                        data={statusData}
+                                        data={currentChartData}
                                         cx="50%"
                                         cy="50%"
                                         labelLine={false}
-                                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                                        outerRadius={80}
+                                        label={renderCustomLabel}
+                                        outerRadius="90%"
                                         fill="#8884d8"
                                         dataKey="value"
+                                        stroke="#1a1a2e"
+                                        strokeWidth={3}
                                     >
-                                        {statusData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.color} />
+                                        {currentChartData.map((entry, index) => (
+                                            <Cell
+                                                key={`cell-${index}`}
+                                                fill={entry.color}
+                                            />
                                         ))}
                                     </Pie>
                                     <Tooltip content={<CustomTooltip />} />
+                                    <Legend
+                                        verticalAlign="bottom"
+                                        height={36}
+                                        iconType="circle"
+                                        formatter={(value, entry) => (
+                                            <span style={{ color: '#fff', fontSize: '14px' }}>
+                                                {value} - {entry.payload.displayValue}
+                                            </span>
+                                        )}
+                                    />
                                 </PieChart>
                             </ResponsiveContainer>
-                        </Card>
-                    </motion.div>
-                </Grid>
-            </Grid>
+                        </Box>
+                    )}
+                </Card>
+            </motion.div>
         </Box>
     );
 };

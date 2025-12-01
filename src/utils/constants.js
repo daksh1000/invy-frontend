@@ -15,6 +15,21 @@ export const STATUS_FILTERS = [
     { value: 'unpaid', label: 'Unpaid' }
 ];
 
+// Invoice Categories
+export const INVOICE_CATEGORIES = [
+    'Utilities (electricity, water, gas, internet, phone)',
+    'Office Supplies',
+    'Rent & Lease',
+    'Professional Services',
+    'Software & Subscriptions',
+    'Marketing & Advertising',
+    'Travel & Transportation',
+    'Equipment & Hardware',
+    'Maintenance & Repairs',
+    'Insurance',
+    'Other'
+];
+
 // Local Storage Keys
 export const STORAGE_KEYS = {
     TOKEN: 'token',

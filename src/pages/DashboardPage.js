@@ -45,6 +45,10 @@ const DashboardPage = () => {
         setFilters({ accountId: e.target.value });
     };
 
+    const handleCategoryChange = (e) => {
+        setFilters({ category: e.target.value });
+    };
+
     const handleSelectionChange = (invoiceId, checked) => {
         setSelectedInvoices(prev => {
             if (checked) {
@@ -191,6 +195,8 @@ const DashboardPage = () => {
                                             accounts={accounts}
                                             onStatusChange={handleStatusChange}
                                             onAccountChange={handleAccountChange}
+                                            categoryFilter={filters.category}
+                                            onCategoryChange={handleCategoryChange}
                                             onLoad={fetchInvoices}
                                             loading={loading}
                                         />
@@ -243,6 +249,7 @@ const DashboardPage = () => {
                                                 Showing {invoices.length} invoice{invoices.length !== 1 ? 's' : ''}
                                                 {filters.status !== 'all' && ` • Status: ${filters.status}`}
                                                 {filters.accountId !== 'all' && ` • From selected account`}
+                                                {filters.category && filters.category !== 'all' && ` • Category: ${filters.category}`}
                                             </Typography>
                                         </Box>
                                     )}

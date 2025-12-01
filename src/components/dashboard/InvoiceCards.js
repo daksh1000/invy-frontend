@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import DescriptionIcon from '@mui/icons-material/Description';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import BusinessIcon from '@mui/icons-material/Business';
+import CategoryIcon from '@mui/icons-material/Category';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -11,6 +12,7 @@ import { useTheme } from '@mui/material/styles';
 import InvoiceEditDialog from './InvoiceEditDialog';
 import DeleteConfirmDialog from '../common/DeleteConfirmDialog';
 import { updateInvoice, deleteInvoice } from '../../services/invoiceService';
+import { getCurrencySymbol } from '../../utils/currency';
 
 /**
  * Loading skeleton for invoice cards
@@ -161,6 +163,16 @@ const InvoiceCard = ({ invoice, index, onEdit, onDelete, selected, onSelect }) =
                             </Typography>
                         </Box>
 
+                        {/* Category */}
+                        {invoice.category && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                                <CategoryIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                                <Typography variant="body2" color="text.secondary">
+                                    {invoice.category}
+                                </Typography>
+                            </Box>
+                        )}
+
                         {/* Amount */}
                         <Box
                             sx={{
@@ -179,7 +191,7 @@ const InvoiceCard = ({ invoice, index, onEdit, onDelete, selected, onSelect }) =
                                     Amount
                                 </Typography>
                                 <Typography variant="h5" fontWeight="bold" color="text.primary">
-                                    ${invoice.total_amount}
+                                    {getCurrencySymbol(invoice.currency || 'USD')}{parseFloat(invoice.total_amount || invoice.total_invoice_amount || 0).toLocaleString('en-IN')}
                                 </Typography>
                             </Box>
                         </Box>

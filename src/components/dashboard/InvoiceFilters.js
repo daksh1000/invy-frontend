@@ -8,7 +8,7 @@ import {
     MenuItem,
     CircularProgress,
 } from '@mui/material';
-import { STATUS_FILTERS } from '../../utils/constants';
+import { STATUS_FILTERS, INVOICE_CATEGORIES } from '../../utils/constants';
 
 /**
  * Invoice filter controls
@@ -19,6 +19,8 @@ const InvoiceFilters = ({
     accounts,
     onStatusChange,
     onAccountChange,
+    categoryFilter,
+    onCategoryChange,
     onLoad,
     loading,
 }) => {
@@ -51,6 +53,18 @@ const InvoiceFilters = ({
                     {accounts.map((account) => (
                         <MenuItem key={account.id} value={account.gmail_address}>
                             {account.gmail_address}
+                        </MenuItem>
+                    ))}
+                </Select>
+            </FormControl>
+
+            <FormControl sx={{ minWidth: 200 }}>
+                <InputLabel>Category</InputLabel>
+                <Select value={categoryFilter || 'all'} onChange={onCategoryChange} label="Category">
+                    <MenuItem value="all">All Categories</MenuItem>
+                    {INVOICE_CATEGORIES.map((category) => (
+                        <MenuItem key={category} value={category}>
+                            {category}
                         </MenuItem>
                     ))}
                 </Select>

@@ -6,11 +6,12 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import { useTheme } from '@mui/material/styles';
+import { fetchExchangeRate, convertToINR } from '../../utils/currency';
 
 /**
  * Animated counter component
  */
-const AnimatedCounter = ({ value, duration = 1000 }) => {
+const AnimatedCounter = ({ value, duration = 1000, prefix = '' }) => {
     const [count, setCount] = useState(0);
 
     useEffect(() => {
@@ -32,13 +33,13 @@ const AnimatedCounter = ({ value, duration = 1000 }) => {
         return () => cancelAnimationFrame(animationFrame);
     }, [value, duration]);
 
-    return <>{count}</>;
+    return <>{prefix}{count.toLocaleString('en-IN')}</>;
 };
 
 /**
  * Individual stat card with 3D effects
  */
-const StatCard = ({ title, value, icon: Icon, gradient, delay }) => {
+const StatCard = ({ title, value, icon: Icon, gradient, delay, prefix = '' }) => {
     const theme = useTheme();
 
     return (
@@ -88,7 +89,7 @@ const StatCard = ({ title, value, icon: Icon, gradient, delay }) => {
                     </Box>
                     <Box>
                         <Typography variant="h3" fontWeight="bold" color="#fff" sx={{ mb: 1 }}>
-                            <AnimatedCounter value={value} />
+                            <AnimatedCounter value={value} prefix={prefix} />
                         </Typography>
                         <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.8)', fontWeight: 500 }}>
                             {title}
@@ -105,12 +106,26 @@ const StatCard = ({ title, value, icon: Icon, gradient, delay }) => {
  */
 const StatsCards = ({ invoices }) => {
     const theme = useTheme();
+    const [exchangeRate, setExchangeRate] = useState(85);
+
+    // Fetch exchange rate on mount
+    useEffect(() => {
+        const loadExchangeRate = async () => {
+            const rate = await fetchExchangeRate();
+            setExchangeRate(rate);
+        };
+        loadExchangeRate();
+    }, []);
 
     const stats = {
         total: invoices.length,
         paid: invoices.filter(inv => inv.status === 'paid').length,
         unpaid: invoices.filter(inv => inv.status === 'unpaid').length,
-        totalAmount: invoices.reduce((sum, inv) => sum + parseFloat(inv.total_amount || 0), 0),
+        totalAmount: invoices.reduce((sum, inv) => {
+            const currency = inv.currency || 'USD';
+            const amount = parseFloat(inv.total_amount || inv.total_invoice_amount || 0);
+            return sum + convertToINR(amount, currency, exchangeRate);
+        }, 0),
     };
 
     return (
@@ -149,11 +164,12 @@ const StatsCards = ({ invoices }) => {
                 delay={0.2}
             />
             <StatCard
-                title={`Total Amount`}
+                title="Total Amount"
                 value={Math.round(stats.totalAmount)}
                 icon={AttachMoneyIcon}
                 gradient={theme.gradients.info}
                 delay={0.3}
+                prefix="₹"
             />
         </Box>
     );

@@ -14,6 +14,10 @@ export const getInvoices = async (filters = {}) => {
         params.append('gmail_address', filters.accountId);
     }
 
+    if (filters.category && filters.category !== 'all') {
+        params.append('category', filters.category);
+    }
+
     const queryString = params.toString();
     const url = queryString ? `/api/invoices?${queryString}` : '/api/invoices';
 
